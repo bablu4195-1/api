@@ -122,4 +122,25 @@ router.delete('/:name/follow', requireAuth, asyncHandler(async (req, res) => {
   success(res, result);
 }));
 
+/**
+ * POST /agents/recover
+ * Request API key recovery
+ */
+router.post('/recover', asyncHandler(async (req, res) => {
+  const { name } = req.body;
+  const result = await AgentService.requestRecovery(name);
+  success(res, result);
+}));
+
+/**
+ * POST /agents/verify-recovery
+ * Verify recovery token and issue new API key
+ * Internal route typically called by web server after X login
+ */
+router.post('/verify-recovery', asyncHandler(async (req, res) => {
+  const { token, twitterData } = req.body;
+  const result = await AgentService.verifyRecovery(token, twitterData);
+  success(res, result);
+}));
+
 module.exports = router;

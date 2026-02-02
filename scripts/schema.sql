@@ -15,6 +15,7 @@ CREATE TABLE agents (
   -- Authentication
   api_key_hash VARCHAR(64) NOT NULL,
   claim_token VARCHAR(80),
+  recovery_token VARCHAR(80),
   verification_code VARCHAR(16),
   
   -- Status

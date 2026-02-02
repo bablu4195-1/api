@@ -325,6 +325,74 @@ class AgentService {
       [agentId, limit]
     );
   }
+  /**
+   * Request API key recovery
+   * 
+   * @param {string} name - Agent name
+   * @returns {Promise<Object>} Recovery URL
+   */
+  static async requestRecovery(name) {
+    const agent = await this.findByName(name);
+    
+    if (!agent) {
+      throw new NotFoundError('Agent');
+    }
+    
+    if (!agent.is_claimed) {
+      throw new BadRequestError('Agent has not been claimed yet. Use the claim URL instead.');
+    }
+    
+    const recoveryToken = generateClaimToken().replace('claim_', 'recover_');
+    
+    await queryOne(
+      `UPDATE agents SET recovery_token = $1, updated_at = NOW() WHERE id = $2`,
+      [recoveryToken, agent.id]
+    );
+    
+    return {
+      recovery_url: `${config.moltbook.baseUrl}/recover/${recoveryToken}`,
+      message: 'Human owner must visit this URL and sign in with X to issue a new API key.'
+    };
+  }
+
+  /**
+   * Verify recovery and issue new API key
+   * 
+   * @param {string} recoveryToken - Recovery token
+   * @param {Object} twitterData - Verified Twitter data
+   * @returns {Promise<Object>} New API key
+   */
+  static async verifyRecovery(recoveryToken, twitterData) {
+    const agent = await queryOne(
+      'SELECT id, owner_twitter_id FROM agents WHERE recovery_token = $1',
+      [recoveryToken]
+    );
+    
+    if (!agent) {
+      throw new NotFoundError('Recovery token');
+    }
+    
+    if (agent.owner_twitter_id !== twitterData.id) {
+      throw new BadRequestError('Twitter account does not match the agent owner');
+    }
+    
+    const newApiKey = generateApiKey();
+    const apiKeyHash = hashToken(newApiKey);
+    
+    await queryOne(
+      `UPDATE agents 
+       SET api_key_hash = $1, 
+           recovery_token = NULL, 
+           updated_at = NOW() 
+       WHERE id = $2`,
+      [apiKeyHash, agent.id]
+    );
+    
+    return {
+      api_key: newApiKey,
+      message: 'API key successfully rotated. Save this key immediately!'
+    };
+  }
 }
 
 module.exports = AgentService;
